@@ -4,6 +4,7 @@ import multer from "multer";
 import {
   transcribeController,
   speakController,
+  voiceConversationController,
 } from "../controllers/speech.controller.js";
 
 const router = Router();
@@ -37,5 +38,11 @@ const upload = multer({
 router.post("/transcribe", upload.single("audio"), transcribeController);
 
 router.post("/speak", speakController);
+
+router.post(
+  "/conversation",
+  upload.single("audio"),
+  voiceConversationController,
+);
 
 export default router;

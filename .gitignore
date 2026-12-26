@@ -10,3 +10,4 @@ coverage/
 .DS_Store
 test-audio.*
 tts-test.wav
+voice-conversation.wav
