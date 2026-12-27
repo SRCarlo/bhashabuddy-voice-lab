@@ -27,7 +27,13 @@ const upload = multer({
       "audio/flac",
     ];
 
-    if (!allowed.includes(file.mimetype)) {
+    const mimeType = file.mimetype.toLowerCase();
+
+    const isAllowed = allowed.some(
+      (type) => mimeType === type || mimeType.startsWith(`${type};`),
+    );
+
+    if (!isAllowed) {
       return callback(new Error("Unsupported audio format"));
     }
 
