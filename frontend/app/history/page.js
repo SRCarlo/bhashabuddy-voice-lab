@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   FiActivity,
   FiBookOpen,
@@ -8,27 +8,50 @@ import {
   FiMessageCircle,
   FiRefreshCw,
   FiTrash2,
+  FiVolume2,
 } from "react-icons/fi";
 
 const HISTORY_KEY = "bhashabuddy-history";
 
-function getInitialHistory() {
-  if (typeof window === "undefined") {
-    return [];
-  }
+function subscribeHistory(callback) {
+  window.addEventListener("storage", callback);
+  window.addEventListener("bhashabuddy-history-updated", callback);
 
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("bhashabuddy-history-updated", callback);
+  };
+}
+
+function getHistorySnapshot() {
   try {
-    const savedHistory = localStorage.getItem(HISTORY_KEY);
-    const parsedHistory = savedHistory ? JSON.parse(savedHistory) : [];
+    return localStorage.getItem(HISTORY_KEY) || "[]";
+  } catch {
+    return "[]";
+  }
+}
 
-    return Array.isArray(parsedHistory) ? parsedHistory : [];
+function getServerHistorySnapshot() {
+  return "[]";
+}
+
+function parseHistory(value) {
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
 export default function HistoryPage() {
-  const [history, setHistory] = useState(getInitialHistory);
+  const historyData = useSyncExternalStore(
+    subscribeHistory,
+    getHistorySnapshot,
+    getServerHistorySnapshot,
+  );
+
+  const history = parseHistory(historyData);
 
   function clearHistory() {
     const confirmed = window.confirm(
@@ -37,12 +60,16 @@ export default function HistoryPage() {
 
     if (!confirmed) return;
 
-    localStorage.removeItem(HISTORY_KEY);
-    setHistory([]);
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+      window.dispatchEvent(new Event("bhashabuddy-history-updated"));
+    } catch {
+      window.alert("Unable to clear learning history.");
+    }
   }
 
   function refreshHistory() {
-    setHistory(getInitialHistory());
+    window.dispatchEvent(new Event("bhashabuddy-history-updated"));
   }
 
   function formatDate(date) {
@@ -58,25 +85,41 @@ export default function HistoryPage() {
   }
 
   function getTitle(item) {
-    return item.title || item.transcript || item.type || "Learning activity";
+    switch (item.type) {
+      case "voice-conversation":
+        return "AI Voice Conversation";
+      case "quiz":
+        return "English Grammar Quiz";
+      case "voice-evaluation":
+        return "Voice Lab Evaluation";
+      default:
+        return item.title || item.transcript || "Learning activity";
+    }
   }
 
   function getDescription(item) {
-    if (item.type === "voice-conversation") {
-      return item.tutorReply || "Voice conversation completed.";
-    }
+    switch (item.type) {
+      case "voice-conversation":
+        return [
+          item.transcript
+            ? `You said: ${item.transcript}`
+            : "Voice conversation completed.",
+          item.tutorReply ? `Tutor: ${item.tutorReply}` : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
 
-    if (item.type === "quiz") {
-      return `Quiz completed. Score: ${item.score ?? 0}/${item.total ?? 0}`;
-    }
+      case "quiz":
+        return `Quiz completed. Score: ${item.score ?? 0}/${item.total ?? 0}`;
 
-    if (item.type === "voice-evaluation") {
-      return `Voice evaluation completed. Naturalness rating: ${
-        item.rating ?? "Not rated"
-      }/5`;
-    }
+      case "voice-evaluation":
+        return `Text: ${item.text || "Not available"} | Language: ${
+          item.languageCode || "Unknown"
+        } | Naturalness rating: ${item.rating ?? "Not rated"}/5`;
 
-    return item.description || "Learning activity recorded.";
+      default:
+        return item.description || "Learning activity recorded.";
+    }
   }
 
   function getIcon(type) {
@@ -86,11 +129,21 @@ export default function HistoryPage() {
       case "quiz":
         return <FiBookOpen />;
       case "voice-evaluation":
-        return <FiActivity />;
+        return <FiVolume2 />;
       default:
         return <FiClock />;
     }
   }
+
+  const conversations = history.filter(
+    (item) => item.type === "voice-conversation",
+  ).length;
+
+  const quizzes = history.filter((item) => item.type === "quiz").length;
+
+  const evaluations = history.filter(
+    (item) => item.type === "voice-evaluation",
+  ).length;
 
   return (
     <main className="page-content">
@@ -132,12 +185,7 @@ export default function HistoryPage() {
           </div>
           <div>
             <span>Voice Conversations</span>
-            <h2>
-              {
-                history.filter((item) => item.type === "voice-conversation")
-                  .length
-              }
-            </h2>
+            <h2>{conversations}</h2>
           </div>
         </article>
 
@@ -147,7 +195,17 @@ export default function HistoryPage() {
           </div>
           <div>
             <span>Quizzes Completed</span>
-            <h2>{history.filter((item) => item.type === "quiz").length}</h2>
+            <h2>{quizzes}</h2>
+          </div>
+        </article>
+
+        <article className="stat-card">
+          <div className="stat-icon">
+            <FiVolume2 />
+          </div>
+          <div>
+            <span>Voice Evaluations</span>
+            <h2>{evaluations}</h2>
           </div>
         </article>
       </section>

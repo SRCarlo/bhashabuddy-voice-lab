@@ -11,6 +11,7 @@ import {
   FiStar,
   FiVolume2,
 } from "react-icons/fi";
+import { saveHistory } from "../lib/history";
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000";
 
@@ -25,12 +26,15 @@ export default function VoiceLabPage() {
   const [requestId, setRequestId] = useState("");
   const [rating, setRating] = useState(0);
   const [saved, setSaved] = useState(false);
+
   const audioRef = useRef(null);
   const audioUrlRef = useRef("");
 
   useEffect(() => {
     return () => {
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+      }
     };
   }, []);
 
@@ -39,6 +43,7 @@ export default function VoiceLabPage() {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = "";
     }
+
     setAudioUrl("");
   }
 
@@ -48,6 +53,7 @@ export default function VoiceLabPage() {
       setError("");
       setSaved(false);
       setRating(0);
+      setRequestId("");
       clearAudio();
 
       if (!text.trim()) {
@@ -60,7 +66,9 @@ export default function VoiceLabPage() {
 
       const response = await fetch(`${API_URL}/api/speech/speak`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           text: text.trim(),
           languageCode,
@@ -90,6 +98,7 @@ export default function VoiceLabPage() {
       });
 
       const url = URL.createObjectURL(blob);
+
       audioUrlRef.current = url;
       setAudioUrl(url);
       setRequestId(data.requestId || "");
@@ -117,29 +126,18 @@ export default function VoiceLabPage() {
       return;
     }
 
-    try {
-      const history = JSON.parse(
-        localStorage.getItem("bhashabuddy-history") || "[]",
-      );
+    const success = saveHistory({
+      type: "voice-evaluation",
+      text: text.trim(),
+      languageCode,
+      rating,
+      requestId,
+    });
 
-      history.unshift({
-        id: Date.now(),
-        type: "Voice evaluation",
-        text,
-        languageCode,
-        rating,
-        requestId,
-        date: new Date().toISOString(),
-      });
-
-      localStorage.setItem(
-        "bhashabuddy-history",
-        JSON.stringify(history.slice(0, 50)),
-      );
-
+    if (success) {
       setSaved(true);
       setError("");
-    } catch {
+    } else {
       setError("Could not save the evaluation in browser storage.");
     }
   }

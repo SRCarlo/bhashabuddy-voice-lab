@@ -11,6 +11,7 @@ import {
   FiStopCircle,
   FiVolume2,
 } from "react-icons/fi";
+import { saveHistory } from "../lib/history";
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000";
 
@@ -32,7 +33,10 @@ export default function TutorPage() {
   useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((track) => track.stop());
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+      }
     };
   }, []);
 
@@ -41,6 +45,7 @@ export default function TutorPage() {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = "";
     }
+
     setAudioUrl("");
   }
 
@@ -70,10 +75,13 @@ export default function TutorPage() {
         : "audio/webm";
 
       const recorder = new MediaRecorder(stream, { mimeType });
+
       chunksRef.current = [];
 
       recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
       };
 
       recorder.onstop = async () => {
@@ -96,11 +104,13 @@ export default function TutorPage() {
 
       recorderRef.current = recorder;
       recorder.start();
+
       setRecording(true);
       setStatus("Listening... Speak now!");
     } catch (err) {
       setError(err.message || "Could not access your microphone.");
       setStatus("Ready to practice");
+
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
@@ -122,6 +132,7 @@ export default function TutorPage() {
       setStatus("Transcribing and generating your tutor response...");
 
       const formData = new FormData();
+
       formData.append("audio", blob, "recording.webm");
       formData.append("languageCode", "en-IN");
 
@@ -139,6 +150,7 @@ export default function TutorPage() {
       }
 
       const data = result.data;
+
       setTranscript(data.transcript || "");
       setReply(data.tutorReply || "");
 
@@ -152,30 +164,18 @@ export default function TutorPage() {
         });
 
         const url = URL.createObjectURL(audioBlob);
+
         audioUrlRef.current = url;
         setAudioUrl(url);
+
         setStatus("Your tutor response is ready!");
 
-        try {
-          const saved = JSON.parse(
-            localStorage.getItem("bhashabuddy-history") || "[]",
-          );
-
-          saved.unshift({
-            id: Date.now(),
-            type: "Voice conversation",
-            transcript: data.transcript || "",
-            reply: data.tutorReply || "",
-            date: new Date().toISOString(),
-          });
-
-          localStorage.setItem(
-            "bhashabuddy-history",
-            JSON.stringify(saved.slice(0, 50)),
-          );
-        } catch {
-          // History storage is optional.
-        }
+        // Save successful voice conversation to shared learning history.
+        saveHistory({
+          type: "voice-conversation",
+          transcript: data.transcript || "",
+          tutorReply: data.tutorReply || "",
+        });
       } else {
         setStatus("Response received, but audio is unavailable.");
       }
@@ -208,6 +208,7 @@ export default function TutorPage() {
             Speak in English. Your AI tutor will listen and respond.
           </p>
         </div>
+
         <FiHeadphones size={35} color="#a78bfa" />
       </div>
 
@@ -282,6 +283,7 @@ export default function TutorPage() {
           <h2>
             <FiMessageCircle style={{ display: "inline" }} /> Your speech
           </h2>
+
           <p className="muted" style={{ lineHeight: 1.9 }}>
             {transcript}
           </p>
@@ -293,6 +295,7 @@ export default function TutorPage() {
           <h2>
             <FiHeadphones style={{ display: "inline" }} /> AI Tutor Response
           </h2>
+
           <p style={{ lineHeight: 1.9, whiteSpace: "pre-wrap" }}>{reply}</p>
 
           {audioUrl && (
@@ -300,11 +303,16 @@ export default function TutorPage() {
               <button className="button-primary" onClick={playAudio}>
                 <FiVolume2 size={19} /> Play Tutor Response
               </button>
+
               <audio
                 ref={audioRef}
                 src={audioUrl}
                 controls
-                style={{ display: "block", width: "100%", marginTop: 15 }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  marginTop: 15,
+                }}
               />
             </div>
           )}

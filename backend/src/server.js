@@ -6,6 +6,7 @@ import { rateLimit } from "express-rate-limit";
 import { env } from "./config/env.js";
 import chatRoutes from "./routes/chat.routes.js";
 import speechRoutes from "./routes/speech.routes.js";
+import quizRoutes from "./routes/quiz.routes.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 
 const app = express();
@@ -44,6 +45,7 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/chat", chatRoutes);
 app.use("/api/speech", speechRoutes);
+app.use("/api/quiz", quizRoutes);
 
 app.use(errorMiddleware);
 
